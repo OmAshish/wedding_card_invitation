@@ -909,7 +909,7 @@
   <textarea id="rv-note" maxlength="500"></textarea>
   <p class="err" aria-live="polite"></p>
   <button type="submit" class="send"><span class="seal">OM</span>Send my reply</button>
-  <p class="rhint">Your reply opens in WhatsApp &mdash; just tap send.</p>
+  <p class="rhint">Your reply is sent straight to the couple.</p>
 </form></div>
 <div id="calsheet" role="dialog" aria-modal="true" aria-label="Add the events to your calendar"><div class="box">
   <h3>Save the dates</h3><p class="sub">Tap to add each celebration to Google Calendar</p><div id="calrows"></div>
@@ -1136,6 +1136,7 @@
 
   // ---- RSVP form ----
   const WA_NUMBER = "919994479767";
+  const RSVP_ENDPOINT = "https://script.google.com/macros/s/AKfycbxQxB0jWGAw1eR3RLd2L0tOhKeYe5rjPi34J7aLlUgJA_eicPGIQkKrihUMi1y-0bnADw/exec";   // paste the Apps Script web-app URL here (see rsvp-apps-script.gs)
   const rs = document.getElementById("rsvpsheet"), rf = rs.querySelector("form"), rErr = rs.querySelector(".err");
   let rComing = "Yessss", rCount = 2;
   rs.querySelectorAll(".choice button").forEach(b => b.addEventListener("click", () => {
@@ -1161,9 +1162,15 @@
       (yes ? "\nMembers: " + members + "\nMarriage (3 Feb): " + (mar ? "Yes" : "No") + "\nReception (6 Feb): " + (rec ? "Yes" : "No") : "") +
       (note ? "\nNote for the couple: " + note : "");
     const wa = "https://wa.me/" + WA_NUMBER + "?text=" + encodeURIComponent(msg);
-    const url = wa;
-    window.__lastRsvp = url;
-    const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
+    const openWA = () => { window.__lastRsvp = wa; const a = document.createElement("a"); a.href = wa; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); };
+    if (!RSVP_ENDPOINT) { openWA(); rs.classList.remove("open"); return; }
+    const btn = rf.querySelector(".send"); btn.disabled = true;
+    fetch(RSVP_ENDPOINT, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ coming: yes ? "Yes" : "No", name, phone, members, marriage: mar ? "Yes" : "No", reception: rec ? "Yes" : "No", note }) })
+      .then(r => r.json()).then(j => { if (!j.ok) throw 0; rErr.textContent = ""; rs.classList.remove("open"); rf.reset(); alert("Thank you! Your reply has been received."); })
+      .catch(() => { rErr.textContent = "Couldn't send automatically \u2013 opening WhatsApp instead."; openWA(); })
+      .finally(() => { btn.disabled = false; });
+    return;
     rs.classList.remove("open");
   });
   document.addEventListener("click", e => {
